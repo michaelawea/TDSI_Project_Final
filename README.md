@@ -34,7 +34,7 @@ Traditional neural networks use fixed activation functions (ReLU, sigmoid, etc.)
 
 **Mathematical Formulation:**
 
-For a KAN layer, the output y_j is computed as:
+For a KAN layer, the output $$y_j$$ is computed as:
 
 $$
 y_j = \sum_i \varphi_{i,j}(x_i)
