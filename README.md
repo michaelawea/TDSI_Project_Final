@@ -36,15 +36,19 @@ Traditional neural networks use fixed activation functions (ReLU, sigmoid, etc.)
 
 For a KAN layer, the output y_j is computed as:
 
-```
-y_j = Σ_i φ_{i,j}(x_i)
-```
+$$
+y_j = \sum_i \varphi_{i,j}(x_i)
+$$
 
-where φ_{i,j}(x) = w_{i,j} · σ(x) + Σ_k c_{i,j,k} · B_k(x)
+where 
 
-- σ(x): Base activation (e.g., SiLU)
-- B_k(x): B-spline basis functions
-- c_{i,j,k}: Learnable spline coefficients
+$$
+\varphi_{i,j}(x) = w_{i,j} \cdot \sigma(x) + \sum_k c_{i,j,k} \cdot B_k(x)
+$$
+
+- $\sigma(x)$: Base activation (e.g., SiLU)
+- $B_k(x)$: B-spline basis functions
+- $c_{i,j,k}$: Learnable spline coefficients
 
 ### 1.3 Our Contribution
 
@@ -274,15 +278,15 @@ flowchart TB
 
 ### 3.1 Kolmogorov-Arnold Representation Theorem
 
-**Theorem** (Kolmogorov-Arnold, 1957): Any multivariate continuous function f: [0,1]^n → ℝ can be represented as:
+**Theorem** (Kolmogorov-Arnold, 1957): Any multivariate continuous function $f: [0,1]^n \to \mathbb{R}$ can be represented as:
 
-```
-f(x₁, ..., xₙ) = Σ_{q=0}^{2n} Φ_q( Σ_{p=1}^{n} φ_{q,p}(x_p) )
-```
+$$
+f(x_1, \ldots, x_n) = \sum_{q=0}^{2n} \Phi_q\left( \sum_{p=1}^{n} \varphi_{q,p}(x_p) \right)
+$$
 
 where:
-- φ_{q,p}: [0,1] → ℝ are univariate inner functions
-- Φ_q: ℝ → ℝ are univariate outer functions
+- $\varphi_{q,p}: [0,1] \to \mathbb{R}$ are univariate inner functions
+- $\Phi_q: \mathbb{R} \to \mathbb{R}$ are univariate outer functions
 
 **Implications for Neural Networks:**
 - Replace weight-activation paradigm with function composition
@@ -294,33 +298,36 @@ where:
 In our implementation, each KAN layer uses B-spline parameterization:
 
 **B-spline Basis Functions:**
-- Grid points: {t_0, t_1, ..., t_k} uniformly distributed in input domain
+- Grid points: $\{t_0, t_1, \ldots, t_k\}$ uniformly distributed in input domain
 - Spline order: typically cubic (degree 3)
-- Basis functions B_i(x) satisfy: Σ_i B_i(x) = 1 (partition of unity)
+- Basis functions $B_i(x)$ satisfy: $\sum_i B_i(x) = 1$ (partition of unity)
 
 **Edge Function:**
-```
-φ_{i,j}(x) = w_{i,j} · SiLU(x) + Σ_k c_{i,j,k} · B_k(x)
-```
+
+$$
+\varphi_{i,j}(x) = w_{i,j} \cdot \text{SiLU}(x) + \sum_k c_{i,j,k} \cdot B_k(x)
+$$
 
 Components:
-- **Base term**: w_{i,j} · SiLU(x) provides smooth initialization
-- **Spline term**: Σ_k c_{i,j,k} · B_k(x) enables flexible function learning
-- **Training**: Both w and c are learned via backpropagation
+- **Base term**: $w_{i,j} \cdot \text{SiLU}(x)$ provides smooth initialization
+- **Spline term**: $\sum_k c_{i,j,k} \cdot B_k(x)$ enables flexible function learning
+- **Training**: Both $w$ and $c$ are learned via backpropagation
 
 ### 3.3 ConvKAN: Spatial Extension
 
 For image processing, we extend KAN to convolutional layers:
 
 **Standard Conv2d:**
-```
-y[b,j,h,w] = Σ_i Σ_{kh,kw} w[j,i,kh,kw] · x[b,i,h+kh,w+kw]
-```
+
+$$
+y[b,j,h,w] = \sum_i \sum_{kh,kw} w[j,i,kh,kw] \cdot x[b,i,h+kh,w+kw]
+$$
 
 **ConvKAN:**
-```
-y[b,j,h,w] = Σ_i Σ_{kh,kw} φ_{j,i,kh,kw}( x[b,i,h+kh,w+kw] )
-```
+
+$$
+y[b,j,h,w] = \sum_i \sum_{kh,kw} \varphi_{j,i,kh,kw}( x[b,i,h+kh,w+kw] )
+$$
 
 Each spatial location applies learned activation functions, enabling spatially-varying feature extraction.
 
@@ -331,31 +338,38 @@ Each spatial location applies learned activation functions, enabling spatially-v
 We employ a compound loss combining pixel-level accuracy with region overlap:
 
 **Total Loss:**
-```
-L_total = L_BCE + λ · L_Dice
-```
 
-**Binary Cross-Entropy Loss (L_BCE):**
-```
-L_BCE = -1/N Σ [y_i · log(σ(ŷ_i)) + (1-y_i) · log(1-σ(ŷ_i))]
-```
+$$
+L_{\text{total}} = L_{\text{BCE}} + \lambda \cdot L_{\text{Dice}}
+$$
+
+**Binary Cross-Entropy Loss ($L_{\text{BCE}}$):**
+
+$$
+L_{\text{BCE}} = -\frac{1}{N} \sum [y_i \cdot \log(\sigma(\hat{y}_i)) + (1-y_i) \cdot \log(1-\sigma(\hat{y}_i))]
+$$
+
 - Evaluates each pixel independently
 - Effective for classification but may produce fragmented segmentations
 
-**Dice Loss (L_Dice):**
-```
-L_Dice = 1 - Dice(ŷ, y)
+**Dice Loss ($L_{\text{Dice}}$):**
 
-Dice(ŷ, y) = (2 · Σ(σ(ŷ_i) · y_i) + ε) / (Σ σ(ŷ_i) + Σ y_i + ε)
-```
+$$
+L_{\text{Dice}} = 1 - \text{Dice}(\hat{y}, y)
+$$
+
+$$
+\text{Dice}(\hat{y}, y) = \frac{2 \cdot \sum(\sigma(\hat{y}_i) \cdot y_i) + \epsilon}{\sum \sigma(\hat{y}_i) + \sum y_i + \epsilon}
+$$
+
 - Directly optimizes region overlap (Dice coefficient)
 - Robust to class imbalance (small foreground regions)
-- ε = 1e-8 for numerical stability
+- $\epsilon = 10^{-8}$ for numerical stability
 
-**Weighting Parameter λ:**
-- Default: λ = 1.0
-- Higher λ: emphasizes shape consistency over pixel-wise accuracy
-- Lower λ: focuses on local boundary precision
+**Weighting Parameter $\lambda$:**
+- Default: $\lambda = 1.0$
+- Higher $\lambda$: emphasizes shape consistency over pixel-wise accuracy
+- Lower $\lambda$: focuses on local boundary precision
 
 ### 4.2 Degradation Simulation
 
@@ -380,13 +394,13 @@ This approach enables:
 ### 4.3 Optimization Strategy
 
 **Optimizer**: Adam
-- Learning rate: 2e-4
-- β₁ = 0.9, β₂ = 0.99
+- Learning rate: $2 \times 10^{-4}$
+- $\beta_1 = 0.9$, $\beta_2 = 0.99$
 - Weight decay: typically 0 (BatchNorm provides regularization)
 
 **Learning Rate Schedule**: MultiStepLR
 - Milestones: [50%, 75%] of total epochs
-- Decay factor: γ = 0.5
+- Decay factor: $\gamma = 0.5$
 - Example: 20 epochs → decay at epochs 10, 15
 
 **Data Augmentation** (training only):
@@ -622,23 +636,24 @@ graph LR
 ```
 
 **Edge Importance Score:**
-```
-importance(i,j) = |w_{i,j}| + mean_k |c_{i,j,k}|
-```
+
+$$
+\text{importance}(i,j) = |w_{i,j}| + \text{mean}_k |c_{i,j,k}|
+$$
 
 **Typical Observations:**
-- **Linear-like functions**: φ(x) ≈ ax + b (simple feature propagation)
-- **Saturating functions**: φ(x) ≈ tanh(x) (bounded activation)
-- **Non-monotonic functions**: φ(x) with multiple local extrema (complex feature interactions)
+- **Linear-like functions**: $\varphi(x) \approx ax + b$ (simple feature propagation)
+- **Saturating functions**: $\varphi(x) \approx \tanh(x)$ (bounded activation)
+- **Non-monotonic functions**: $\varphi(x)$ with multiple local extrema (complex feature interactions)
 
 ### 7.2 Symbolic Regression
 
 Attempt to fit edge functions with simple symbolic expressions:
 
 **Basis Functions:**
-- Polynomials: 1, x, x², x³
-- Trigonometric: sin(x), cos(x)
-- Hyperbolic: tanh(x), sinh(x)
+- Polynomials: $1, x, x^2, x^3$
+- Trigonometric: $\sin(x), \cos(x)$
+- Hyperbolic: $\tanh(x), \sinh(x)$
 
 **Example Results:**
 ```
@@ -648,18 +663,24 @@ Symbolic fit: φ(x) ≈ 0.543·x + 0.231·x² - 0.089·sin(x)
 R² = 0.94  (excellent fit)
 ```
 
+$$
+\varphi(x) \approx 0.543 \cdot x + 0.231 \cdot x^2 - 0.089 \cdot \sin(x)
+$$
+
+$R^2 = 0.94$ (excellent fit)
+
 ### 7.3 Feature Attribution
 
 **Integrated Gradients** computes pixel-level importance for predictions:
 
-```
-IG_i = (x_i - x'_i) · ∫₀¹ ∂f/∂x_i (x' + α(x - x')) dα
-```
+$$
+\text{IG}_i = (x_i - x'_i) \cdot \int_0^1 \frac{\partial f}{\partial x_i} (x' + \alpha(x - x')) d\alpha
+$$
 
 where:
-- x: Input image/mask
-- x': Baseline (typically zeros)
-- f: Model output (segmentation logits)
+- $x$: Input image/mask
+- $x'$: Baseline (typically zeros)
+- $f$: Model output (segmentation logits)
 
 **Interpretation:**
 - High IG values → pixel strongly influences prediction
@@ -672,17 +693,17 @@ Quantify how "nonlinear" each KAN layer is:
 
 **Method:**
 1. Extract top-K important edge functions per layer
-2. Fit linear function y = ax + b to each edge
-3. Compute R² (coefficient of determination)
-4. Average R² across edges in layer
+2. Fit linear function $y = ax + b$ to each edge
+3. Compute $R^2$ (coefficient of determination)
+4. Average $R^2$ across edges in layer
 
 **Interpretation:**
-- R² → 1.0: Layer behaves linearly (underutilizing KAN)
-- R² → 0.0: Layer is highly nonlinear (fully exploiting KAN)
+- $R^2 \to 1.0$: Layer behaves linearly (underutilizing KAN)
+- $R^2 \to 0.0$: Layer is highly nonlinear (fully exploiting KAN)
 
 **Typical Finding:**
-- Shallow layers: More nonlinear (R² ≈ 0.6-0.8)
-- Deep layers: More linear (R² ≈ 0.85-0.95)
+- Shallow layers: More nonlinear ($R^2 \approx 0.6$-$0.8$)
+- Deep layers: More linear ($R^2 \approx 0.85$-$0.95$)
 
 **Implication**: Deep layers may benefit from switching to standard CNN for efficiency.
 
@@ -750,7 +771,7 @@ Total parameters: ~49.9M
 | 1.0 (default) | **0.8612** | **0.1543** | Smooth regions |
 | 2.0 | 0.8534 | 0.1589 | Over-smoothed boundaries |
 
-**Recommendation**: λ = 1.0 for balanced pixel and region optimization
+**Recommendation**: $\lambda = 1.0$ for balanced pixel and region optimization
 
 ## 9. Limitations and Future Work
 
@@ -858,12 +879,4 @@ This project is released under the MIT License. See `LICENSE` file for details.
 - **KAN Theory**: Liu et al. (2024) - KAN: Kolmogorov-Arnold Networks
 - **Medical Imaging Community**: For providing datasets and evaluation protocols
 
-## 14. Contact
-
-For questions, bug reports, or collaboration inquiries:
-- GitHub Issues: [Repository URL]/issues
-- Email: [Your Email]
-
 ---
-
-**Last Updated**: 2025-01-07
